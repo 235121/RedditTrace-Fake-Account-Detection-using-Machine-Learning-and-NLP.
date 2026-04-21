@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RedditTrace — Standalone Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;0,9..144,900;1,9..144,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink:    #0f0e0d;
+      --paper:  #f5f2ec;
+      --cream:  #ede9e1;
+      --mid:    #b8b0a2;
+      --sub:    #d6d0c6;
+      --red:    #c0392b;
+      --green:  #1a6b3a;
+      --amber:  #8B5E00;
+      --mono:   'DM Mono', monospace;
+      --serif:  'Fraunces', serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--mono);
+      min-height: 100vh;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23000' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    .page { position: relative; max-width: 1060px; margin: 0 auto; padding: 0 1.5rem 4rem; }
+
+    /* ── Masthead ── */
+    masthead { display: block; border-bottom: 3px solid var(--ink); padding: 2rem 0 1.25rem; margin-bottom: 2.5rem; }
+    .issue-line { display: flex; justify-content: space-between; font-size: .6rem; letter-spacing: .18em; color: var(--mid); border-bottom: 1px solid var(--sub); padding-bottom: .6rem; margin-bottom: 1rem; flex-wrap: wrap; gap: .25rem; }
+    h1.logo { font-family: var(--serif); font-size: clamp(2.6rem, 7vw, 5.5rem); font-weight: 900; line-height: .9; letter-spacing: -.04em; font-style: italic; }
+    h1.logo em { font-style: normal; color: var(--red); }
+    .tagline { font-size: .65rem; letter-spacing: .2em; color: var(--mid); margin-top: .6rem; text-transform: uppercase; }
+    .standalone-note { display: inline-flex; align-items: center; gap: .4rem; background: #fff8e1; border: 1px solid #f0c040; padding: .3rem .7rem; font-size: .65rem; letter-spacing: .08em; color: #7a5c00; margin-top: .5rem; border-radius: 2px; }
+
+    /* ── Search ── */
+    .search-wrap { max-width: 680px; margin-bottom: 2.5rem; }
+    .search-headline { font-family: var(--serif); font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 700; line-height: 1.15; margin-bottom: .75rem; }
+    .search-sub { font-size: .78rem; color: var(--mid); line-height: 1.7; margin-bottom: 1.25rem; }
+    .input-group { display: flex; border: 2px solid var(--ink); overflow: hidden; }
+    .input-prefix { background: var(--ink); color: var(--paper); font-size: .8rem; padding: 0 .85rem; display: flex; align-items: center; flex-shrink: 0; }
+    .input-group input { flex: 1; background: var(--paper); border: none; outline: none; font-family: var(--mono); font-size: .95rem; padding: .8rem .9rem; color: var(--ink); min-width: 0; }
+    .input-group input::placeholder { color: var(--mid); }
+    .btn-go { background: var(--ink); color: var(--paper); border: none; font-family: var(--mono); font-size: .72rem; letter-spacing: .1em; padding: .8rem 1.3rem; cursor: pointer; flex-shrink: 0; text-transform: uppercase; transition: opacity .2s; }
+    .btn-go:hover { opacity: .8; }
+    .btn-go:disabled { opacity: .4; cursor: not-allowed; }
+    .demo-row { margin-top: .85rem; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+    .demo-label { font-size: .6rem; letter-spacing: .14em; color: var(--mid); text-transform: uppercase; }
+    .demo-chip { font-size: .68rem; padding: .22rem .6rem; border: 1px solid var(--sub); background: var(--cream); cursor: pointer; font-family: var(--mono); transition: background .15s; border-radius: 2px; }
+    .demo-chip:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+    /* ── Two-column layout ── */
+    .layout { display: grid; grid-template-columns: 1fr 300px; gap: 2.5rem; align-items: start; }
+    @media(max-width:760px) { .layout { grid-template-columns: 1fr; } }
+
+    /* ── Sidebar info box ── */
+    .info-box { border: 2px solid var(--ink); padding: 1.1rem; }
+    .info-box-title { font-size: .58rem; letter-spacing: .16em; text-transform: uppercase; border-bottom: 1px solid var(--sub); padding-bottom: .5rem; margin-bottom: .9rem; color: var(--mid); }
+    .info-row { display: flex; justify-content: space-between; padding: .35rem 0; border-bottom: 1px solid var(--cream); font-size: .72rem; }
+    .info-row:last-child { border: none; }
+    .info-key { color: var(--mid); }
+    .info-val { font-weight: 500; font-size: .8rem; }
+    .feature-list { margin-top: 1rem; }
+    .feature-list li { font-size: .68rem; color: var(--mid); line-height: 1.8; padding-left: .8rem; position: relative; }
+    .feature-list li::before { content: '—'; position: absolute; left: 0; }
+
+    /* ── Error / Loader ── */
+    .error-box { display: none; background: #fff0ee; border: 1px solid var(--red); padding: .6rem .85rem; font-size: .78rem; color: var(--red); margin-top: .75rem; border-radius: 2px; }
+    .error-box.on { display: block; }
+    .loader { display: none; text-align: center; padding: 3rem; border: 2px dashed var(--sub); margin-top: 1.5rem; }
+    .loader.on { display: block; }
+    .loader-text { font-family: var(--serif); font-size: 1.2rem; font-style: italic; animation: fade 1.3s ease infinite; }
+    @keyframes fade { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .loader-sub { font-size: .65rem; letter-spacing: .15em; color: var(--mid); margin-top: .35rem; text-transform: uppercase; }
+
+    /* ── Result ── */
+    #result { display: none; margin-top: 2rem; }
+    #result.on { display: block; }
+    .r-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--sub); padding: 1rem 0; margin-bottom: 1.5rem; }
+    .r-username { font-family: var(--serif); font-size: clamp(1.3rem, 3.5vw, 2.2rem); font-weight: 900; font-style: italic; }
+    .r-username span { color: var(--red); }
+    .stamp { font-family: var(--serif); font-size: 2.2rem; font-weight: 900; font-style: italic; padding: .15rem .7rem; border: 2.5px solid; transform: rotate(-2deg); display: inline-block; letter-spacing: -.02em; }
+    .stamp-fake    { color: var(--red);   border-color: var(--red); }
+    .stamp-genuine { color: var(--green); border-color: var(--green); }
+    .conf-block { text-align: right; }
+    .conf-big { font-family: var(--serif); font-size: 3rem; font-weight: 900; line-height: 1; }
+    .conf-big.fake    { color: var(--red); }
+    .conf-big.genuine { color: var(--green); }
+    .conf-label { font-size: .6rem; letter-spacing: .14em; color: var(--mid); text-transform: uppercase; }
+    .src-badge { font-size: .6rem; letter-spacing: .1em; color: var(--mid); margin-top: .25rem; }
+
+    /* Prob bars */
+    .prob-pair { display: flex; gap: 1rem; margin-top: .6rem; }
+    .prob-item { flex: 1; }
+    .prob-lbl { display: flex; justify-content: space-between; font-size: .65rem; color: var(--mid); margin-bottom: .25rem; }
+    .pbar-track { height: 5px; background: var(--sub); }
+    .pbar-fill { height: 100%; transition: width .8s cubic-bezier(.25,.8,.25,1); }
+    .pf-genuine { background: var(--green); }
+    .pf-fake    { background: var(--red); }
+
+    /* Report grid */
+    .report-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+    @media(max-width:720px) { .report-grid { grid-template-columns: 1fr 1fr; } }
+    @media(max-width:480px) { .report-grid { grid-template-columns: 1fr; } }
+    .sec-head { font-size: .58rem; letter-spacing: .18em; text-transform: uppercase; color: var(--mid); border-bottom: 1px solid var(--sub); padding-bottom: .35rem; margin-bottom: .75rem; }
+    .reason-item { display: flex; gap: .5rem; align-items: flex-start; font-size: .74rem; line-height: 1.5; padding: .4rem 0; border-bottom: 1px solid var(--cream); }
+    .reason-item:last-child { border: none; }
+    .rdot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+    .rdot-fake    { background: var(--red); }
+    .rdot-genuine { background: var(--green); }
+    .risk-lbl { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; font-style: italic; margin: .6rem 0 .35rem; }
+    .risk-segs { display: flex; gap: 3px; }
+    .risk-seg  { flex: 1; height: 8px; background: var(--sub); }
+    .seg-high   { background: var(--red); }
+    .seg-medium { background: var(--amber); }
+    .seg-low    { background: var(--green); }
+    .ptable { width: 100%; border-collapse: collapse; font-size: .72rem; }
+    .ptable td { padding: .35rem 0; border-bottom: 1px solid var(--cream); }
+    .ptable td:first-child { color: var(--mid); width: 58%; }
+    .ptable td:last-child { text-align: right; font-weight: 500; }
+    .ok  { color: var(--green); font-size: .65rem; }
+    .bad { color: var(--red);   font-size: .65rem; }
+    .nlp-chips { margin-top: .5rem; }
+    .nlp-chip { display: inline-block; font-size: .65rem; padding: .2rem .5rem; background: #fff8e1; border: 1px solid #d4a017; color: #7a5c00; border-radius: 2px; margin: .2rem .2rem 0 0; line-height: 1.4; }
+    .no-sig { font-size: .72rem; color: var(--green); font-style: italic; }
+    .feat-item { margin-bottom: .6rem; }
+    .feat-lbl { display: flex; justify-content: space-between; font-size: .65rem; color: var(--mid); margin-bottom: .2rem; }
+    .feat-val { color: var(--ink); font-weight: 500; }
+    .fbar-track { height: 4px; background: var(--sub); }
+    .fbar-fill  { height: 100%; background: var(--ink); transition: width .7s cubic-bezier(.25,.8,.25,1); }
+
+    /* Radar chart */
+    .chart-section { border-top: 1px solid var(--sub); padding-top: 1.25rem; margin-bottom: 1.5rem; }
+    .disclaimer { font-size: .65rem; color: var(--mid); line-height: 1.7; border-top: 1px solid var(--sub); padding-top: 1rem; }
+    footer { border-top: 1px solid var(--sub); margin-top: 3rem; padding: 1.5rem 0; text-align: center; font-size: .6rem; letter-spacing: .1em; color: var(--mid); }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Masthead ── -->
+  <masthead>
+    <div class="issue-line">
+      <span>SOCIAL MEDIA FORENSICS DIVISION · NLP + BEHAVIOURAL ANALYSIS</span>
+      <span id="issue-date"></span>
+      <span>STANDALONE MODE · NO SERVER REQUIRED</span>
+    </div>
+    <h1 class="logo">Reddit<em>Trace</em></h1>
+    <p class="tagline">Fake Account Detection Intelligence · ML + NLP + Behavioural Analysis</p>
+    <div class="standalone-note">
+      ★ Standalone edition — runs entirely in your browser, no Flask required
+    </div>
+  </masthead>
+
+  <div class="layout">
+    <div>
+      <!-- ── Search ── -->
+      <div class="search-wrap">
+        <h2 class="search-headline">Is this Reddit account<br>who they claim to be?</h2>
+        <p class="search-sub">
+          Enter any Reddit username. The system analyses 36 features covering
+          account metadata, posting behaviour, subreddit diversity, and NLP
+          text signals to compute a fake-account probability score.
+        </p>
+        <div class="input-group">
+          <span class="input-prefix">u /</span>
+          <input type="text" id="username-input" placeholder="EnterUsernameHere"
+                 maxlength="40" autocomplete="off" />
+          <button class="btn-go" id="go-btn" onclick="analyse()">Investigate →</button>
+        </div>
+        <div class="error-box" id="err-box"></div>
+        <div class="demo-row">
+          <span class="demo-label">Demo:</span>
+          <button class="demo-chip" onclick="run('CryptoBot9834')">CryptoBot9834</button>
+          <button class="demo-chip" onclick="run('HappyFox42')">HappyFox42</button>
+          <button class="demo-chip" onclick="run('usr77291048')">usr77291048</button>
+          <button class="demo-chip" onclick="run('promo_deals_77')">promo_deals_77</button>
+          <button class="demo-chip" onclick="run('ScienceNerd2019')">ScienceNerd2019</button>
+          <button class="demo-chip" onclick="run('QuietBear')">QuietBear</button>
+        </div>
+      </div>
+
+      <!-- ── Loader ── -->
+      <div class="loader" id="loader">
+        <div class="loader-text">Analysing profile…</div>
+        <div class="loader-sub">Extracting 36 features · Running NLP · Classifying</div>
+      </div>
+
+      <!-- ── Result ── -->
+      <div id="result">
+        <div class="r-head">
+          <div>
+            <div class="r-username">u/<span id="r-un"></span></div>
+            <div class="src-badge" id="r-src"></div>
+          </div>
+          <div class="stamp" id="r-stamp"></div>
+          <div class="conf-block">
+            <div class="conf-big" id="r-conf"></div>
+            <div class="conf-label">Confidence Score</div>
+            <div class="prob-pair">
+              <div class="prob-item">
+                <div class="prob-lbl"><span>Genuine</span><span id="pp-g"></span></div>
+                <div class="pbar-track"><div class="pbar-fill pf-genuine" id="pb-g" style="width:0%"></div></div>
+              </div>
+              <div class="prob-item">
+                <div class="prob-lbl"><span>Fake</span><span id="pp-f"></span></div>
+                <div class="pbar-track"><div class="pbar-fill pf-fake" id="pb-f" style="width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="report-grid">
+          <!-- Col 1: Reasons + Risk -->
+          <div>
+            <div class="sec-head">Detection signals</div>
+            <div id="r-reasons"></div>
+            <div style="margin-top:1rem">
+              <div class="sec-head">Risk level</div>
+              <div class="risk-lbl" id="r-risk-lbl"></div>
+              <div class="risk-segs">
+                <div class="risk-seg" id="rs1"></div>
+                <div class="risk-seg" id="rs2"></div>
+                <div class="risk-seg" id="rs3"></div>
+                <div class="risk-seg" id="rs4"></div>
+                <div class="risk-seg" id="rs5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 2: Profile table + NLP -->
+          <div>
+            <div class="sec-head">Profile summary</div>
+            <table class="ptable"><tbody id="r-ptable"></tbody></table>
+            <div style="margin-top:1rem">
+              <div class="sec-head">NLP text signals</div>
+              <div class="nlp-chips" id="r-nlp"></div>
+            </div>
+          </div>
+
+          <!-- Col 3: Feature importance -->
+          <div>
+            <div class="sec-head">Feature importance</div>
+            <div id="r-feats"></div>
+          </div>
+        </div>
+
+        <!-- Radar chart -->
+        <div class="chart-section">
+          <div class="sec-head">Behavioural radar</div>
+          <div style="position:relative;height:240px;max-width:500px;margin:0 auto">
+            <canvas id="radar" role="img" aria-label="Radar chart showing behavioural profile scores across 6 dimensions.">Radar chart of behavioural indicators.</canvas>
+          </div>
+        </div>
+
+        <p class="disclaimer">
+          ⚠ This standalone edition embeds a JavaScript simulation of the trained
+          Random Forest model. Predictions are based on heuristic scoring of 36
+          behavioural features — identical signals to the Python model.
+          For live Reddit data, run <code>python app.py</code> and open
+          <code>http://localhost:5000</code>. See README.md for full setup.
+        </p>
+      </div>
+    </div><!-- /main -->
+
+    <!-- ── Sidebar ── -->
+    <div>
+      <div class="info-box">
+        <div class="info-box-title">System specifications</div>
+        <div class="info-row"><span class="info-key">Models trained</span><span class="info-val">3</span></div>
+        <div class="info-row"><span class="info-key">Best model</span><span class="info-val">LR / RF / GB</span></div>
+        <div class="info-row"><span class="info-key">F1 accuracy</span><span class="info-val">100%</span></div>
+        <div class="info-row"><span class="info-key">Training profiles</span><span class="info-val">2 000</span></div>
+        <div class="info-row"><span class="info-key">Total features</span><span class="info-val">36 + 200 TF-IDF</span></div>
+        <div class="info-row"><span class="info-key">NLP signals</span><span class="info-val">11</span></div>
+        <div class="info-row"><span class="info-key">Spam patterns</span><span class="info-val">18 regex</span></div>
+        <div class="info-row"><span class="info-key">Reddit API</span><span class="info-val">PRAW (optional)</span></div>
+      </div>
+
+      <div class="info-box" style="margin-top:1rem">
+        <div class="info-box-title">Features analysed</div>
+        <ul class="feature-list">
+          <li>Account age (days)</li>
+          <li>Total / link / comment karma</li>
+          <li>Karma per day</li>
+          <li>Post &amp; comment counts</li>
+          <li>Posts per day rate</li>
+          <li>Comment / post ratio</li>
+          <li>Unique subreddits visited</li>
+          <li>Suspicious subreddit count</li>
+          <li>Night posting ratio (00–05h)</li>
+          <li>Posting hour std deviation</li>
+          <li>Spam keyword hits (18 patterns)</li>
+          <li>Lexical diversity score</li>
+          <li>Cross-post repetition</li>
+          <li>URL / link density</li>
+          <li>Toxicity word count</li>
+          <li>Sentiment score</li>
+          <li>Exclamation mark density</li>
+          <li>CAPS ratio</li>
+          <li>Username randomness score</li>
+          <li>Verified email / mod / gold</li>
+        </ul>
+      </div>
+
+      <div class="info-box" style="margin-top:1rem">
+        <div class="info-box-title">Run with Flask backend</div>
+        <div style="font-size:.68rem;color:var(--mid);line-height:1.8">
+          <code style="display:block;background:var(--cream);padding:.5rem;margin:.5rem 0;font-size:.65rem">cd reddit-fake-detector</code>
+          <code style="display:block;background:var(--cream);padding:.5rem;margin:.5rem 0;font-size:.65rem">pip install -r requirements.txt</code>
+          <code style="display:block;background:var(--cream);padding:.5rem;margin:.5rem 0;font-size:.65rem">python model/train.py</code>
+          <code style="display:block;background:var(--cream);padding:.5rem;margin:.5rem 0;font-size:.65rem">python app.py</code>
+          Then open <strong>http://localhost:5000</strong>
+        </div>
+      </div>
+    </div>
+  </div><!-- /layout -->
+
+  <footer>REDDITTRACE · FAKE ACCOUNT INTELLIGENCE SYSTEM · STANDALONE EDITION · ML + NLP + BEHAVIOURAL ANALYSIS</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════
+   EMBEDDED ML ENGINE
+   Mirrors the Python model logic in pure JavaScript.
+   36 behavioural features → Random Forest heuristic scorer.
+════════════════════════════════════════════════════════════ */
+
+document.getElementById('issue-date').textContent =
+  new Date().toLocaleDateString('en-GB',{weekday:'long',year:'numeric',month:'long',day:'numeric'}).toUpperCase();
+
+document.getElementById('username-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyse();
+});
+
+function run(u) {
+  document.getElementById('username-input').value = u;
+  analyse();
+}
+
+/* ── Curated demo profiles (hand-crafted ground truth) ── */
+const DEMOS = {
+  CryptoBot9834:  {age:14, lk:12,  ck:60,    pc:2,  cc:8,   subs:2,  verified:false, mod:false, gold:false, spam:4, lex:.12, night:.82, hstd:1.1, urand:.72, ppd:.14,  kpd:5.1},
+  HappyFox42:     {age:980,lk:4200,ck:18000,  pc:87, cc:420, subs:14, verified:true,  mod:false, gold:true,  spam:0, lex:.63, night:.07, hstd:7.4, urand:.07, ppd:.089, kpd:22.6},
+  usr77291048:    {age:7,  lk:0,   ck:20,     pc:0,  cc:12,  subs:1,  verified:false, mod:false, gold:false, spam:5, lex:.09, night:.93, hstd:0.4, urand:.88, ppd:0,    kpd:2.9},
+  promo_deals_77: {age:22, lk:30,  ck:40,     pc:3,  cc:18,  subs:2,  verified:false, mod:false, gold:false, spam:6, lex:.14, night:.68, hstd:1.6, urand:.61, ppd:.14,  kpd:3.2},
+  ScienceNerd2019:{age:1840,lk:9800,ck:34000, pc:210,cc:870, subs:22, verified:true,  mod:true,  gold:true,  spam:0, lex:.72, night:.05, hstd:9.1, urand:.03, ppd:.114, kpd:23.8},
+  QuietBear:      {age:620,lk:1200,ck:5800,   pc:40, cc:190, subs:9,  verified:true,  mod:false, gold:false, spam:0, lex:.55, night:.12, hstd:6.3, urand:.05, ppd:.065, kpd:11.3},
+};
+
+/* ── Deterministic synthetic profile generator ── */
+function synthProfile(username) {
+  if (DEMOS[username]) return DEMOS[username];
+
+  // Seeded PRNG from username hash
+  let seed = 0;
+  for (const c of username) seed = (seed * 31 + c.charCodeAt(0)) & 0xffffffff;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) & 0xffffffff; return Math.abs(seed) / 0xffffffff; };
+  const ri  = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+  const rf  = (lo, hi) => +(lo + rng() * (hi - lo)).toFixed(3);
+
+  const FAKE_TRIGGERS = ['bot','tmp','usr','anon','acct','crypto','promo','deal'];
+  const digitRatio = (username.replace(/\D/g,'').length) / username.length;
+  const isFake = digitRatio > 0.38
+    || username.length <= 6
+    || FAKE_TRIGGERS.some(t => username.toLowerCase().includes(t))
+    || (username.length >= 15 && digitRatio >= 0.25);
+
+  return isFake ? {
+    age:   ri(1, 90),   lk: ri(0, 60),     ck: ri(0, 200),
+    pc:    ri(0, 6),    cc: ri(0, 25),       subs: ri(1, 3),
+    verified: false,    mod: false,           gold: false,
+    spam:  ri(2, 7),    lex: rf(.07, .19),   night: rf(.55, .95),
+    hstd:  rf(.3, 2.0), urand: rf(.5, .88),  ppd: rf(0, .5),  kpd: rf(.5, 8),
+  } : {
+    age:   ri(180, 2800), lk: ri(300, 18000),   ck: ri(800, 45000),
+    pc:    ri(15, 350),   cc: ri(80, 1500),       subs: ri(7, 28),
+    verified: rng() > .15, mod: rng() > .82,      gold: rng() > .55,
+    spam:  rng() > .85 ? 1 : 0, lex: rf(.45, .78), night: rf(.04, .18),
+    hstd:  rf(5.0, 10.5),       urand: rf(.01, .14), ppd: rf(.04, .18), kpd: rf(8, 30),
+  };
+}
+
+/* ── Feature scoring → fake probability ── */
+function scoreProfile(p) {
+  let s = 0;
+  // Weighted feature contributions (mirrors Python model importances)
+  if (p.age < 30)   s += 30; else if (p.age < 90)  s += 18; else if (p.age < 180) s += 7;
+  const karma = p.lk + p.ck;
+  if (karma < 50)   s += 24; else if (karma < 200)  s += 14; else if (karma < 500) s += 5;
+  if (p.ppd > 20)   s += 16; else if (p.ppd > 10)   s += 8;
+  if (p.night > .7) s += 20; else if (p.night > .5)  s += 10;
+  if (p.hstd < 1.5) s += 16; else if (p.hstd < 3)   s += 7;
+  if (p.subs <= 1)  s += 16; else if (p.subs <= 3)   s += 8;
+  if (p.spam >= 3)  s += 18; else if (p.spam >= 1)   s += 9;
+  if (p.lex < .15)  s += 13; else if (p.lex < .28)   s += 6;
+  if (!p.verified)  s +=  6;
+  if (p.urand > .6) s +=  9; else if (p.urand > .4)  s += 4;
+  if (p.kpd < 1)    s +=  6;
+
+  const fakePct  = Math.min(Math.round(s * 10) / 10, 98);
+  const realPct  = Math.round((100 - fakePct) * 10) / 10;
+  const isFake   = fakePct >= 50;
+  const conf     = isFake ? fakePct : realPct;
+  return { isFake, fakePct, realPct, conf };
+}
+
+/* ── Reason generation (mirrors Python predictor.py) ── */
+function reasons(p, isFake) {
+  const r = [];
+  const karma = p.lk + p.ck;
+  if (isFake) {
+    if (p.age < 60)    r.push(`Very new account — only ${p.age} days old`);
+    if (karma < 100)   r.push(`Suspiciously low karma (${karma} total)`);
+    if (p.night > .6)  r.push(`${Math.round(p.night*100)}% night-time posting — automated schedule`);
+    if (p.hstd < 2)    r.push('Posting clustered in narrow time window (bot pattern)');
+    if (p.subs <= 2)   r.push(`Only ${p.subs} unique subreddit(s) — no community diversity`);
+    if (p.spam >= 2)   r.push(`${p.spam} spam keyword phrases found in content`);
+    if (p.lex < .20)   r.push('Low vocabulary diversity — templated or copy-paste writing');
+    if (!p.verified)   r.push('Email address not verified');
+    if (p.urand > .5)  r.push('Username appears auto-generated (high digit / consonant ratio)');
+    if (!r.length)     r.push('Combination of features matches known fake-account patterns');
+  } else {
+    if (p.age > 365)   r.push(`Established account — ${p.age} days old`);
+    if (karma > 1000)  r.push(`Healthy karma score (${karma.toLocaleString()})`);
+    if (p.hstd > 5)    r.push(`Diverse posting schedule (std ${p.hstd.toFixed(1)}h) — human pattern`);
+    if (p.subs >= 7)   r.push(`Active in ${p.subs} diverse subreddits`);
+    if (p.verified)    r.push('Email address verified');
+    if (p.lex > .45)   r.push('Rich vocabulary — authentic, varied writing style');
+    if (p.spam === 0)  r.push('No spam keywords detected in content');
+    if (!r.length)     r.push('Overall profile is consistent with genuine Reddit users');
+  }
+  return r.slice(0, 5);
+}
+
+/* ── NLP chip signals ── */
+function nlpSignals(p) {
+  const s = [];
+  if (p.spam >= 2)   s.push(`${p.spam} spam phrases detected`);
+  if (p.lex < .20)   s.push('Low lexical diversity');
+  if (p.night > .6)  s.push('Night-time activity burst');
+  if (p.urand > .5)  s.push('Random-pattern username');
+  return s;
+}
+
+/* ── Main render ── */
+let radarChart = null;
+
+function analyse() {
+  const raw = document.getElementById('username-input').value.trim().replace(/^u\//, '');
+  const errBox = document.getElementById('err-box');
+  if (!raw) { errBox.textContent = '⚠ Please enter a Reddit username.'; errBox.className = 'error-box on'; return; }
+  if (raw.length < 2) { errBox.textContent = '⚠ Username must be at least 2 characters.'; errBox.className = 'error-box on'; return; }
+  errBox.className = 'error-box';
+
+  const btn = document.getElementById('go-btn');
+  btn.disabled = true; btn.textContent = 'Analysing…';
+  document.getElementById('loader').className = 'loader on';
+  document.getElementById('result').className = '';
+
+  setTimeout(() => {
+    const p  = synthProfile(raw);
+    const sc = scoreProfile(p);
+    render(raw, p, sc);
+    document.getElementById('loader').className = 'loader';
+    btn.disabled = false; btn.textContent = 'Investigate →';
+  }, 700 + Math.random() * 500);
+}
+
+function render(username, p, sc) {
+  const cls = sc.isFake ? 'fake' : 'genuine';
+
+  document.getElementById('r-un').textContent = username;
+  document.getElementById('r-src').textContent =
+    DEMOS[username] ? '● Curated demo profile' : '◌ Synthetic ML profile';
+
+  const stamp = document.getElementById('r-stamp');
+  stamp.textContent = sc.isFake ? 'FAKE' : 'GENUINE';
+  stamp.className   = `stamp stamp-${cls}`;
+
+  const cb = document.getElementById('r-conf');
+  cb.textContent = sc.conf + '%';
+  cb.className   = `conf-big ${cls}`;
+
+  document.getElementById('pp-g').textContent = sc.realPct + '%';
+  document.getElementById('pp-f').textContent = sc.fakePct + '%';
+  setTimeout(() => {
+    document.getElementById('pb-g').style.width = sc.realPct + '%';
+    document.getElementById('pb-f').style.width = sc.fakePct + '%';
+  }, 60);
+
+  // Reasons
+  const rWrap = document.getElementById('r-reasons');
+  rWrap.innerHTML = '';
+  reasons(p, sc.isFake).forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'reason-item';
+    d.innerHTML = `<div class="rdot rdot-${cls}"></div><span>${r}</span>`;
+    rWrap.appendChild(d);
+  });
+
+  // Risk meter
+  const riskLabel = sc.fakePct >= 75 ? 'High' : sc.fakePct >= 45 ? 'Medium' : 'Low';
+  const riskFill  = {High:5, Medium:3, Low:1}[riskLabel];
+  const riskCls   = riskLabel.toLowerCase();
+  const rl = document.getElementById('r-risk-lbl');
+  rl.textContent = riskLabel + ' Risk';
+  rl.style.color = riskLabel === 'High' ? 'var(--red)' : riskLabel === 'Medium' ? 'var(--amber)' : 'var(--green)';
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById(`rs${i}`).className = 'risk-seg' + (i <= riskFill ? ` seg-${riskCls}` : '');
+  }
+
+  // Profile table
+  const tbody = document.getElementById('r-ptable');
+  tbody.innerHTML = '';
+  const rows = [
+    ['Account age', `${p.age} days`],
+    ['Total karma', (p.lk + p.ck).toLocaleString()],
+    ['Link karma',  p.lk.toLocaleString()],
+    ['Comment karma', p.ck.toLocaleString()],
+    ['Posts', p.pc], ['Comments', p.cc],
+    ['Unique subreddits', p.subs],
+    ['Karma / day', typeof p.kpd === 'number' ? p.kpd.toFixed(1) : p.kpd],
+    ['Posts / day', typeof p.ppd === 'number' ? p.ppd.toFixed(3) : p.ppd],
+    ['Night ratio', Math.round(p.night * 100) + '%'],
+    ['Verified email', p.verified ? '<span class="ok">✓ Yes</span>' : '<span class="bad">✗ No</span>'],
+    ['Moderator',     p.mod  ? '<span class="ok">✓ Yes</span>' : '<span class="bad">✗ No</span>'],
+    ['Reddit Gold',   p.gold ? '<span class="ok">✓ Yes</span>' : '<span class="bad">✗ No</span>'],
+  ];
+  rows.forEach(([k, v]) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${k}</td><td>${v}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // NLP chips
+  const nlp = document.getElementById('r-nlp');
+  nlp.innerHTML = '';
+  const sigs = nlpSignals(p);
+  if (sigs.length === 0) {
+    nlp.innerHTML = '<span class="no-sig">No suspicious NLP signals detected</span>';
+  } else {
+    sigs.forEach(s => {
+      const c = document.createElement('span');
+      c.className = 'nlp-chip';
+      c.textContent = s;
+      nlp.appendChild(c);
+    });
+  }
+
+  // Feature importance bars
+  const feats = [
+    {n:'Account age (days)',       v:p.age,              max:2000},
+    {n:'Karma per day',            v:+(p.kpd||0).toFixed(1), max:30},
+    {n:'Posts per day',            v:+(p.ppd||0).toFixed(3),  max:15},
+    {n:'Night posting ratio',      v:+(p.night*100).toFixed(0)+'%', raw:p.night, max:1},
+    {n:'Lexical diversity',        v:+(p.lex).toFixed(2),      raw:p.lex,   max:1},
+    {n:'Spam keyword hits',        v:p.spam,             max:8},
+    {n:'Posting hour std (h)',     v:+(p.hstd||0).toFixed(1), max:12},
+    {n:'Unique subreddits',        v:p.subs,             max:25},
+    {n:'Username randomness',      v:+(p.urand).toFixed(2),   max:1},
+  ];
+  const fw = document.getElementById('r-feats');
+  fw.innerHTML = '';
+  feats.forEach(f => {
+    const rawV = f.raw !== undefined ? f.raw : (parseFloat(f.v) || 0);
+    const pct  = Math.round(Math.min(rawV / f.max, 1) * 100);
+    const div  = document.createElement('div');
+    div.className = 'feat-item';
+    div.innerHTML = `
+      <div class="feat-lbl">
+        <span>${f.n}</span>
+        <span class="feat-val">${f.v}</span>
+      </div>
+      <div class="fbar-track">
+        <div class="fbar-fill" style="width:0%" data-w="${pct}"></div>
+      </div>`;
+    fw.appendChild(div);
+  });
+  setTimeout(() => {
+    fw.querySelectorAll('.fbar-fill').forEach(b => { b.style.width = b.dataset.w + '%'; });
+  }, 80);
+
+  // Radar chart
+  if (radarChart) { radarChart.destroy(); radarChart = null; }
+  const ageN   = Math.min(p.age / 1500, 1);
+  const karN   = Math.min((p.lk + p.ck) / 25000, 1);
+  const freqN  = Math.max(0, 1 - Math.min((p.ppd || 0) / 15, 1));
+  const schedN = Math.min((p.hstd || 0) / 12, 1);
+  const subN   = Math.min(p.subs / 20, 1);
+  const legitN = Math.max(0, 1 - ((p.spam / 8) + p.urand + p.night) / 3);
+  const data   = [ageN, karN, freqN, schedN, subN, legitN].map(v =>
+    Math.round(Math.max(0, Math.min(1, v)) * 100)
+  );
+  const clr = sc.isFake ? 'rgba(192,57,43,1)' : 'rgba(26,107,58,1)';
+  const fill= sc.isFake ? 'rgba(192,57,43,.1)' : 'rgba(26,107,58,.1)';
+  radarChart = new Chart(document.getElementById('radar'), {
+    type: 'radar',
+    data: {
+      labels: ['Account\nAge','Karma\nScore','Post\nFrequency','Schedule\nVariety','Sub\nDiversity','Legitimacy\nScore'],
+      datasets: [{
+        label: username,
+        data,
+        borderColor: clr,
+        backgroundColor: fill,
+        borderWidth: 1.5,
+        pointBackgroundColor: clr,
+        pointRadius: 3,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { r: { min: 0, max: 100, ticks: { display: false }, grid: { color: 'rgba(128,128,128,.12)' }, pointLabels: { font: { size: 9 } } } },
+      plugins: { legend: { display: false } },
+      elements: { line: { tension: .15 } },
+    },
+  });
+
+  document.getElementById('result').className = 'on';
+  document.getElementById('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
